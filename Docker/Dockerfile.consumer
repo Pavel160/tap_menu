@@ -1,0 +1,15 @@
+FROM python:3.11
+
+# Устанавливаем рабочую директорию
+WORKDIR /app
+
+# Копируем файл зависимостей
+COPY requirements/faust.txt ./requirements.txt
+
+# Устанавливаем зависимости
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . /app
+
+# Запуск Faust-приложения
+CMD ["faust", "-A", "faust_app.app", "worker", "-l", "info"]

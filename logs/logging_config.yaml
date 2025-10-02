@@ -1,0 +1,79 @@
+version: 1
+disable_existing_loggers: False # Важно: не отключаем логирование сторонних библиотек
+
+formatters:
+  standard: # Человекочитаемый формат для консоли и обычных лог-файлов
+    format: '[%(asctime)s] - [%(levelname)s] - [%(name)s:%(lineno)d] - %(message)s'
+    datefmt: '%Y-%m-%d %H:%M:%S'
+  
+  json_formatter: # Структурированный JSON-формат для централизованного сбора логов (ELK, Loki)
+    class: pythonjsonlogger.jsonlogger.JsonFormatter
+    # Здесь можно настроить, какие поля включать в JSON.
+    # Базовые поля: asctime, levelname, name, message
+    # Дополнительные полезные поля: process, thread, module, funcName, exc_info
+    format: '%(asctime)s %(levelname)s %(name)s %(message)s %(lineno)d %(process)d %(thread)d'
+
+handlers:
+  console: # Вывод логов в консоль
+    class: logging.StreamHandler
+    level: DEBUG # Показываем в консоли
+    formatter: standard
+    stream: ext://sys.stdout
+
+  file_app: # Основной лог-файл для приложения
+    class: logging.handlers.RotatingFileHandler
+    level: INFO # Записываем все INFO и выше
+    formatter: standard
+    filename: /app/logs/app.log # Путь к файлу логов
+    maxBytes: 10485760 # 10 MB (10 * 1024 * 1024)
+    backupCount: 5 # Храним 5 старых ротированных файлов (app.log.1, app.log.2 и т.д.)
+    encoding: utf8
+
+  file_errors: # Отдельный лог-файл только для ошибок и критических сообщений
+    class: logging.handlers.RotatingFileHandler
+    level: ERROR # Записываем только ERROR и CRITICAL
+    formatter: standard
+    filename: /app/logs/errors.log
+    maxBytes: 5242880 # 5 MB
+    backupCount: 2
+    encoding: utf8
+  
+  # file_json: # Пример хендлера для вывода логов в JSON-файл
+  #   class: logging.handlers.RotatingFileHandler
+  #   level: INFO
+  #   formatter: json_formatter
+  #   filename: logs/app.json.log
+  #   maxBytes: 10485760
+  #   backupCount: 5
+  #   encoding: utf8
+
+loggers:
+  # Основной логгер для вашего приложения "Tap Menu"
+  # Мы будем использовать его в большинстве наших модулей.
+  # Например, logging.getLogger('tap_menu') или logging.getLogger('tap_menu')
+  tap_menu:
+    level: DEBUG # Устанавливаем INFO, чтобы в файлы попадало максимум информации
+    handlers: [console, file_app, file_errors]
+    propagate: False # Очень важно: этот логгер обрабатывает свои логи сам, не передавая их root
+
+  # Логгер для SQL-запросов (например, от SQLAlchemy)
+  sqlalchemy:
+    level: DEBUG
+    handlers: [console]
+    propagate: False
+
+  # Логгер для ASGI-сервера (Uvicorn/Gunicorn) и FastAPI (если используете)
+  uvicorn:
+    level: INFO
+    handlers: [console]
+    propagate: False
+
+  # Логгер для Faust/Kafka
+  faust_app:
+    level: DEBUG
+    handlers: [console, file_app]
+    propagate: False
+
+root: # Корневой логгер - обрабатывает все, что не поймано другими логгерами (или если propagate=True)
+  level: WARNING # По умолчанию: только предупреждения и ошибки (чтобы не забивать консоль)
+  handlers: [console]
